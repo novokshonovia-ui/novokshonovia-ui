@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeldMap — прототип учёта сварки</title>
+<style>
+:root{
+  --bg:#0f1216; --panel:#161b22; --panel-2:#1c232c; --panel-3:#222b36;
+  --text:#e6edf3; --muted:#8b949e; --line:#2a323d;
+  --accent:#ffb020; --accent-2:#ff8a00;
+  --ok:#3fb950; --warn:#d29922; --danger:#f85149; --info:#58a6ff;
+  --radius:12px; --radius-sm:8px;
+  --font:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit}
+h1,h2,h3,h4{margin:0;line-height:1.2}
+a{color:var(--info)}
+::selection{background:rgba(255,176,32,.3)}
+.app{display:flex;min-height:100vh}
+.sidebar{width:236px;flex:0 0 236px;background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;color:#1a1200;font-weight:900;font-size:16px}
+.brand b{font-size:16px;letter-spacing:.3px}
+.brand small{display:block;color:var(--muted);font-size:11px;font-weight:500}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);cursor:pointer;border:0;background:none;width:100%;text-align:left;font-size:13.5px}
+.nav-item:hover{background:var(--panel-2);color:var(--text)}
+.nav-item.active{background:var(--panel-2);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.nav-item .ic{width:20px;text-align:center;font-size:15px}
+.sidebar .spacer{flex:1}
+.sidebar .hint{font-size:11px;color:var(--muted);padding:10px 12px;border-top:1px solid var(--line);line-height:1.4}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:12px;padding:12px 22px;background:rgba(15,18,22,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar .obj{min-width:0}
+.topbar .obj b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .obj small{color:var(--muted);font-size:11px}
+.topbar .grow{flex:1}
+.content{padding:22px;max-width:1320px;width:100%;margin:0 auto}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.page-head h1{font-size:22px}
+.page-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+.btn:hover{border-color:#3a4552;background:var(--panel-3)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1200}
+.btn.primary:hover{background:var(--accent-2)}
+.btn.ghost{background:transparent}
+.btn.danger{background:transparent;border-color:rgba(248,81,73,.5);color:var(--danger)}
+.btn.danger:hover{background:rgba(248,81,73,.12)}
+.btn.small{padding:6px 10px;font-size:12px}
+.btn.icon{padding:8px;width:36px;height:36px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h3 .sub{font-weight:400;color:var(--muted);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi .lbl{color:var(--muted);font-size:12px}
+.kpi .v{font-family:var(--mono);font-size:26px;font-weight:700;margin-top:4px}
+.kpi .v small{font-size:13px;color:var(--muted);font-weight:500}
+.kpi.ok .v{color:var(--ok)} .kpi.warn .v{color:var(--warn)} .kpi.danger .v{color:var(--danger)} .kpi.accent .v{color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.st-assembly{background:rgba(139,148,158,.15);color:#b6c2cf}
+.st-welded{background:rgba(88,166,255,.15);color:var(--info)}
+.st-vik{background:rgba(210,153,34,.16);color:var(--warn)}
+.st-ndt{background:rgba(255,176,32,.16);color:var(--accent)}
+.st-accepted{background:rgba(63,185,80,.16);color:var(--ok)}
+.st-repair{background:rgba(248,81,73,.16);color:var(--danger)}
+.st-cut{background:rgba(248,81,73,.1);color:#ff9d97}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .grow{flex:1}
+.input,select,textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:13px}
+.input:focus,select:focus,textarea:focus{outline:2px solid rgba(255,176,32,.3);border-color:var(--accent)}
+.toolbar .input{max-width:320px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{position:sticky;top:0;background:var(--panel-2);color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;z-index:1}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel-2)}
+tbody tr:last-child td{border-bottom:0}
+.num{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.field .note{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.35}
+.field .note.bad{color:var(--danger)}
+.field .note.good{color:var(--ok)}
+.ro{background:var(--panel-2);border:1px solid transparent;border-radius:10px;padding:9px 12px;font-size:13px;min-height:38px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--muted)}
+.kv b{text-align:right}
+.stepper{display:flex;margin:4px 0 18px}
+.step{flex:1;position:relative;text-align:center;font-size:11.5px;color:var(--muted);padding-top:28px}
+.step:before{content:"";position:absolute;top:9px;left:0;right:0;height:2px;background:var(--line)}
+.step:first-child:before{left:50%} .step:last-child:before{right:50%}
+.step .dot{position:absolute;top:1px;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:var(--panel-3);border:2px solid var(--line);z-index:1}
+.step.done{color:var(--ok)} .step.done .dot{background:var(--ok);border-color:var(--ok)}
+.step.current{color:var(--accent);font-weight:700} .step.current .dot{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,176,32,.18)}
+.step.dead{color:var(--danger)} .step.dead .dot{background:var(--danger);border-color:var(--danger)}
+.attention{display:flex;flex-direction:column;gap:8px}
+.att{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);cursor:pointer}
+.att:hover{border-color:#3a4552}
+.att .ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:0 0 26px}
+.att .ico.d{background:rgba(248,81,73,.15);color:var(--danger)}
+.att .ico.w{background:rgba(210,153,34,.15);color:var(--warn)}
+.att .txt{flex:1;font-size:13px}
+.att .txt small{display:block;color:var(--muted);font-size:11.5px}
+.dash-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;align-items:start}
+@media(max-width:860px){.dash-grid{grid-template-columns:1fr}}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:110px 1fr 46px;gap:10px;align-items:center;font-size:12.5px}
+.bar{height:8px;border-radius:999px;background:var(--panel-3);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.bar-row .val{text-align:right;font-family:var(--mono);color:var(--muted)}
+.drawer{position:fixed;inset:0;z-index:50;display:none}
+.drawer.open{display:block}
+.drawer .scrim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.drawer .panel{position:absolute;top:0;right:0;height:100%;width:min(640px,100%);background:var(--bg);border-left:1px solid var(--line);overflow:auto;padding:20px 20px 40px;animation:slide .2s ease}
+@keyframes slide{from{transform:translateX(30px);opacity:.6}to{transform:none;opacity:1}}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+.eyebrow{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
+.drawer-head h2{font-size:19px;margin-top:3px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal .mhead{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal .mhead h3{font-size:16px}
+.modal .mbody{padding:18px;display:flex;flex-direction:column;gap:12px}
+.modal .mfoot{padding:14px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.toast{position:fixed;right:18px;bottom:18px;z-index:80;display:flex;flex-direction:column;gap:8px}
+.toast .t{background:var(--panel-3);border:1px solid var(--line);border-left:4px solid var(--info);padding:11px 14px;border-radius:10px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:slide .2s ease}
+.toast .t.ok{border-left-color:var(--ok)} .toast .t.err{border-left-color:var(--danger)}
+.calc{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.calc .big{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--accent)}
+.qbar{height:8px;border-radius:999px;background:var(--panel-3);margin:8px 0;position:relative;overflow:hidden}
+.qbar i{position:absolute;top:0;bottom:0;background:rgba(63,185,80,.25);border-left:1px solid var(--ok);border-right:1px solid var(--ok)}
+.qbar b{position:absolute;top:-2px;width:3px;height:12px;background:var(--accent);border-radius:2px}
+.issues{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.issue{font-size:12px;color:var(--danger);background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.25);border-radius:8px;padding:8px 10px}
+.lock{font-size:12.5px;color:var(--warn);background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.25);border-radius:10px;padding:10px 12px;margin-top:10px}
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl{display:grid;grid-template-columns:16px 1fr;gap:10px;padding-bottom:12px;position:relative}
+.tl:before{content:"";position:absolute;left:7px;top:14px;bottom:0;width:1px;background:var(--line)}
+.tl:last-child:before{display:none}
+.tl .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin-top:3px;margin-left:3px}
+.tl .when{font-size:11px;color:var(--muted)}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.wcard .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.wcard .fio{font-weight:700}
+.wcard .stamp{font-family:var(--mono);color:var(--accent);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:11px;padding:3px 7px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted)}
+.chip.on{background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.35);color:var(--accent)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.kit-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sw{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);position:relative}
+.sw small{position:absolute;left:4px;bottom:-18px;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.print-only{display:none}
+@media(max-width:860px){
+  .sidebar{position:fixed;bottom:0;top:auto;left:0;right:0;width:100%;height:62px;flex-direction:row;padding:6px;border-right:0;border-top:1px solid var(--line);justify-content:space-around;align-items:center;z-index:40}
+  .brand,.sidebar .spacer,.sidebar .hint{display:none}
+  .nav-item{flex-direction:column;gap:2px;padding:6px 4px;font-size:10px;text-align:center;box-shadow:none!important;background:none!important}
+  .nav-item.active{color:var(--accent)}
+  .nav-item .ic{font-size:17px}
+  .main{padding-bottom:70px}
+  .content{padding:14px}
+  .grid,.grid.three,.grid.four{grid-template-columns:1fr 1fr}
+  .topbar{padding:10px 14px}
+  .drawer .panel{width:100%;padding:16px 14px 90px}
+  .toast{left:14px;right:14px;bottom:74px}
+}
+@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.grid,.grid.three,.grid.four{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body{background:#fff;color:#000}
+  .sidebar,.topbar,.toolbar,.no-print,.toast,.drawer,.modal{display:none!important}
+  .main{padding:0}.content{padding:0;max-width:none}
+  .card{border:0;padding:0;background:#fff}
+  .table-wrap{border:0;overflow:visible}
+  table{min-width:0;font-size:9.5px}
+  th{background:#eee!important;color:#000;position:static}
+  th,td{border:1px solid #999;padding:4px}
+  .pill{border:1px solid #999;color:#000!important;background:#fff!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">W</div>
+      <div><b>WeldMap</b><small>учёт сварки · прототип</small></div>
+    </div>
+    <button class="nav-item active" data-act="nav" data-view="dashboard"><span class="ic">▦</span><span class="label">Сводка</span></button>
+    <button class="nav-item" data-act="nav" data-view="joints"><span class="ic">⌗</span><span class="label">Стыки</span></button>
+    <button class="nav-item" data-act="nav" data-view="log"><span class="ic">▤</span><span class="label">ЖСР</span></button>
+    <button class="nav-item" data-act="nav" data-view="ndt"><span class="ic">◉</span><span class="label">Контроли</span></button>
+    <button class="nav-item" data-act="nav" data-view="welders"><span class="ic">☰</span><span class="label">Сварщики</span></button>
+    <button class="nav-item" data-act="nav" data-view="kit"><span class="ic">◧</span><span class="label">Контролы UI</span></button>
+    <div class="spacer"></div>
+    <div class="hint">Демо. Данные хранятся в localStorage. Сброс — кнопка ↺ в шапке.</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="obj"><b>Корпус «Береговой»</b><small>Объект · демо-данные</small></div>
+      <div class="grow"></div>
+      <span id="queue-badge" class="pill st-welded" style="display:none"></span>
+      <button class="btn small ghost" id="net-btn" data-act="toggle-offline">Онлайн</button>
+      <button class="btn small ghost" data-act="reset" title="Сбросить демо-данные">↺</button>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="scrim" data-act="close-drawer"></div>
+  <div class="panel" id="drawer-panel"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <div class="mhead"><h3 id="modal-title">Заголовок</h3><button class="btn icon ghost" data-act="modal-cancel">✕</button></div>
+    <div class="mbody" id="modal-body"></div>
+    <div class="mfoot">
+      <button class="btn ghost" data-act="modal-cancel">Отмена</button>
+      <button class="btn primary" id="modal-ok" data-act="modal-ok">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ helpers ============ */
+const LS = 'weldmap_proto_v1';
+const OBJECT_NAME = 'Корпус «Береговой»';
+let currentView = 'dashboard';
+let currentJoint = null;
+let jSearch = '';
+let jFilter = 'all';
+let modalOnOk = null;
+
+const SM = {
+  assembly:['Сборка','st-assembly'],
+  welded:['Сварен','st-welded'],
+  vik:['ВИК','st-vik'],
+  ndt:['НК','st-ndt'],
+  accepted:['Принят','st-accepted'],
+  repair:['Ремонт','st-repair'],
+  cut:['Вырезан','st-cut']
+};
+
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function addDays(n){ const d = new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function fmtDate(iso){ if(!iso) return '—'; const p = String(iso).slice(0,10).split('-'); return p[2]+'.'+p[1]+'.'+p[0]; }
+function daysLeft(iso){ return Math.round((new Date(iso+'T00:00:00') - new Date(todayISO()+'T00:00:00'))/86400000); }
+function calcQ(u,i,v,eta){ return (eta*u*i*60)/(v*1000); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function val(id){ const e = document.getElementById(id); return e ? e.value : ''; }
+function num(id){ return parseFloat(val(id)) || 0; }
+function pill(s){ const m = SM[s] || ['—','st-assembly']; return '<span class="pill '+m[1]+'">'+m[0]+'</span>'; }
+
+/* ============ rules ============ */
+function welderIssues(w, j){
+  if(!w) return ['Сварщик не выбран'];
+  const r = [];
+  const at = j.weldDate || todayISO();
+  if(!w.scope.processes.includes(j.process)) r.push('способ '+j.process);
+  if(!w.scope.groups.includes(j.mat1)) r.push('группа '+j.mat1);
+  if(!w.scope.positions.includes(j.position)) r.push('положение '+j.position);
+  if(!w.scope.joints.includes(j.type)) r.push('тип '+j.type);
+  if(new Date(w.expires) < new Date(at)) r.push('аттестат истёк '+fmtDate(w.expires));
+  return r;
+}
+function tcIssues(tc, j){
+  if(!tc) return ['Техкарта не выбрана'];
+  const r = [];
+  const at = j.weldDate || todayISO();
+  if(tc.process !== j.process) r.push('способ '+tc.process);
+  if(!tc.groups.includes(j.mat1)) r.push('группа '+j.mat1);
+  if(!tc.positions.includes(j.position)) r.push('положение '+j.position);
+  if(!tc.joints.includes(j.type)) r.push('тип '+j.type);
+  if(new Date(tc.validTo) < new Date(at)) r.push('техкарта просрочена '+fmtDate(tc.validTo));
+  return r;
+}
+function acceptIssue(j){
+  if(j.ndtRequired > 0){
+    const good = S.ndt.some(n => n.jointId === j.id && n.result === 'годен');
+    if(!good) return 'Нет положительного заключения НК ('+j.ndtRequired+' %)';
+  }
+  if(j.status !== 'vik' && j.status !== 'ndt') return 'Приёмка доступна после ВИК'+(j.ndtRequired?' и НК':'');
+  return null;
+}
+function qInRange(q, tc){ return tc && q >= tc.qMin && q <= tc.qMax; }
+
+/* ============ state ============ */
+function seed(){
+  const welders = [
+    {id:'w1', fio:'Иванов А. П.', stamp:'И-17', rank:'5', cert:'НАКС-77-12345', expires:addDays(400), org:'ООО «СварМонтаж»',
+      scope:{processes:['РАД','МИГ'], groups:['М01','М02'], positions:['Н1','Г','В1'], joints:['С17','У7']}},
+    {id:'w2', fio:'Петров С. Н.', stamp:'П-04', rank:'4', cert:'НАКС-77-09871', expires:addDays(-6), org:'ООО «СварМонтаж»',
+      scope:{processes:['РАД'], groups:['М01','М02'], positions:['Н1','Г'], joints:['С17','У7']}},
+    {id:'w3', fio:'Сидоров В. К.', stamp:'С-22', rank:'5', cert:'НАКС-77-11420', expires:addDays(210), org:'ООО «МостСталь»',
+      scope:{processes:['РАД'], groups:['М01'], positions:['Н1','Г'], joints:['С17']}},
+    {id:'w4', fio:'Козлов Д. И.', stamp:'К-09', rank:'4', cert:'НАКС-77-12003', expires:addDays(24), org:'ООО «МостСталь»',
+      scope:{processes:['РАД','МИГ'], groups:['М01','М02'], positions:['Н1','Г','В1'], joints:['С17','У7']}}
+  ];
+  const techCards = [
+    {id:'t1', no:'ТК-01-2026', process:'РАД', groups:['М01','М02'], positions:['Н1','Г','В1'], joints:['С17','У7'],
+      filler:'Э-50А', preheatMin:120, interpassMax:250, qMin:0.8, qMax:2.5, attest:'АТ-2025/118', validTo:addDays(300)},
+    {id:'t2', no:'ТК-02-2025', process:'МИГ', groups:['М01'], positions:['Н1','Г'], joints:['С17'],
+      filler:'ER70S-6', preheatMin:100, interpassMax:200, qMin:0.5, qMax:1.5, attest:'АТ-2024/077', validTo:addDays(-10)}
+  ];
+  const J = o => Object.assign({
+    status:'assembly', welderId:null, techCardId:null, repairCount:0, history:[], photos:0,
+    ndtRequired:100, weldDate:null, u:24, i:110, v:90, eta:0.8, preheat:130, interpass:180,
+    mat2:null, dia:108, thick:6, category:'II', batch:'114', shift:'1'
+  }, o);
+  const q = (u,i,v,e) => +calcQ(u,i,v,e).toFixed(3);
+  const joints = [
+    J({id:'J-01', no:'С-001', line:'Линия А-1', type:'С17', position:'Н1', process:'РАД', mat1:'М01', mat2:'М01',
+       dia:108, thick:6, category:'II', ndtRequired:100, status:'welded', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-2), u:24, i:110, v:90, eta:.8, q:q(24,110,90,.8), preheat:130, interpass:180,
+       history:[{t:addDays(-2), x:'Стык сварен. Клеймо И-17, ТК-01-2026.'}]}),
+    J({id:'J-02', no:'С-002', line:'Линия А-1', type:'С17', position:'Н1', process:'РАД', mat1:'М01', mat2:'М01',
+       dia:108, thick:6, category:'II', ndtRequired:100, status:'vik', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-3), u:25, i:115, v:88, eta:.8, q:q(25,115,88,.8),
+       history:[{t:addDays(-3), x:'Стык сварен.'},{t:addDays(-2), x:'ВИК выполнен: годен.'}]}),
+    J({id:'J-03', no:'У-014', line:'Линия А-2', type:'У7', position:'Г', process:'РАД', mat1:'М02', mat2:'М02',
+       dia:159, thick:8, category:'I', ndtRequired:100, status:'ndt', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-4), u:26, i:130, v:80, eta:.8, q:q(26,130,80,.8),
+       history:[{t:addDays(-4), x:'Стык сварен.'},{t:addDays(-3), x:'ВИК: годен.'},{t:addDays(-1), x:'УЗК: годен, закл. З-114.'}]}),
+    J({id:'J-04', no:'С-003', line:'Линия А-2', type:'С17', position:'Н1', process:'РАД', mat1:'М01', mat2:'М01',
+       dia:89, thick:5, category:'III', ndtRequired:20, status:'accepted', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-7), u:23, i:105, v:92, eta:.8, q:q(23,105,92,.8),
+       history:[{t:addDays(-7), x:'Стык сварен.'},{t:addDays(-6), x:'ВИК: годен.'},{t:addDays(-5), x:'РК 20%: годен.'},{t:addDays(-4), x:'Принят заказчиком.'}]}),
+    J({id:'J-05', no:'С-004', line:'Линия Б-1', type:'С17', position:'В1', process:'РАД', mat1:'М02', mat2:'М02',
+       dia:219, thick:10, category:'I', ndtRequired:100, status:'assembly', u:24, i:120, v:85, eta:.8, q:q(24,120,85,.8),
+       history:[{t:addDays(-1), x:'Стык заведён, ожидает сварки.'}]}),
+    J({id:'J-06', no:'У-015', line:'Линия Б-1', type:'У7', position:'Г', process:'РАД', mat1:'М02', mat2:'М02',
+       dia:159, thick:8, category:'I', ndtRequired:100, status:'repair', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-5), u:22, i:100, v:95, eta:.8, q:q(22,100,95,.8), repairCount:1,
+       history:[{t:addDays(-5), x:'Стык сварен.'},{t:addDays(-4), x:'ВИК: годен.'},{t:addDays(-2), x:'РК: ремонт — пора 2 мм.'}]}),
+    J({id:'J-07', no:'С-005', line:'Линия Б-2', type:'С17', position:'Н1', process:'РАД', mat1:'М01', mat2:'М01',
+       dia:57, thick:4, category:'III', ndtRequired:10, status:'cut', welderId:'w1', techCardId:'t1',
+       weldDate:addDays(-9), u:21, i:95, v:100, eta:.8, q:q(21,95,100,.8), repairCount:2,
+       history:[{t:addDays(-9), x:'Стык сварен.'},{t:addDays(-7), x:'РК: ремонт.'},{t:addDays(-6), x:'Повторный ремонт.'},{t:addDays(-5), x:'Достигнут лимит — вырезан.'}]})
+  ];
+  const ndt = [
+    {id:'n1', jointId:'J-03', methods:'УЗК', lab:'ЛНК «Спектр»', percent:100, result:'годен', no:'З-114', date:addDays(-1), defect:''},
+    {id:'n2', jointId:'J-04', methods:'РК', lab:'ЛНК «Спектр»', percent:20, result:'годен', no:'З-109', date:addDays(-5), defect:''},
+    {id:'n3', jointId:'J-06', methods:'РК', lab:'ЛНК «Спектр»', percent:100, result:'ремонт', no:'З-115', date:addDays(-2), defect:'пора 2 мм'}
+  ];
+  return {object:OBJECT_NAME, offline:false, queue:0, welders, techCards, joints, ndt};
+}
+
+function load(){
+  try{ const raw = localStorage.getItem(LS); if(raw) return JSON.parse(raw); }catch(e){}
+  return null;
+}
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){} }
+let S = load() || seed();
+
+/* ============ topbar ============ */
+function renderTopbar(){
+  const b = document.getElementById('net-btn');
+  b.textContent = S.offline ? '⚫ Офлайн' : '🟢 Онлайн';
+  b.className = 'btn small ghost';
+  const qb = document.getElementById('queue-badge');
+  if(S.queue > 0){ qb.style.display=''; qb.textContent = S.queue + ' в очереди'; }
+  else { qb.style.display='none'; }
+}
+function touch(){ if(S.offline) S.queue += 1; save(); renderTopbar(); }
+
+/* ============ views ============ */
+function renderView(){
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === currentView));
+  const map = {dashboard:viewDashboard, joints:viewJoints, log:viewLog, ndt:viewNdt, welders:viewWelders, kit:viewKit};
+  document.getElementById('content').innerHTML = (map[currentView] || viewDashboard)();
+  window.scrollTo(0,0);
+}
+
+function viewDashboard(){
+  const total = S.joints.length;
+  const cnt = s => S.joints.filter(j => j.status === s).length;
+  const accepted = cnt('accepted'), repair = cnt('repair');
+  const ndtJoints = S.joints.filter(j => j.ndtRequired > 0);
+  const ndtGood = ndtJoints.filter(j => S.ndt.some(n => n.jointId === j.id && n.result === 'годен')).length;
+  const ndtPct = ndtJoints.length ? Math.round(ndtGood / ndtJoints.length * 100) : 100;
+  const expired = S.welders.filter(w => daysLeft(w.expires) < 0).length;
+  const soon = S.welders.filter(w => { const d = daysLeft(w.expires); return d >= 0 && d <= 30; }).length;
+  const weldedTotal = S.joints.filter(j => ['welded','vik','ndt','accepted','repair'].includes(j.status)).length;
+
+  const att = [];
+  if(expired) att.push(attItem('d','✕','Просрочены аттестаты: '+expired,'Назначение таких сварщиков заблокировано',null));
+  if(soon) att.push(attItem('w','!','Истекают аттестаты: '+soon,'В течение 30 дней — продлить или заменить',null));
+  S.joints.filter(j => j.status === 'assembly' && !j.welderId).forEach(j =>
+    att.push(attItem('w','!','Стык '+j.no+' без сварщика', j.line+' · '+j.type+' · '+j.position, j.id)));
+  S.joints.filter(j => j.status === 'repair').forEach(j =>
+    att.push(attItem('d','✕','Стык '+j.no+' в ремонте','Ремонтов: '+j.repairCount+' из 2', j.id)));
+  S.joints.filter(j => j.ndtRequired > 0 && ['welded','vik'].includes(j.status) && !S.ndt.some(n => n.jointId === j.id && n.result === 'годен'))
+    .forEach(j => att.push(attItem('w','◉','НК не выполнен: '+j.no, j.line+' · требуется '+j.ndtRequired+' %', j.id)));
+
+  const statuses = [['assembly','Сборка'],['welded','Сварен'],['vik','ВИК'],['ndt','НК'],['accepted','Принят'],['repair','Ремонт'],['cut','Вырезан']];
+  const bars = statuses.map(([s,l]) => {
+    const n = cnt(s); const w = total ? Math.round(n/total*100) : 0;
+    return '<div class="bar-row"><span>'+l+'</span><div class="bar"><span style="width:'+w+'%"></span></div><span class="val">'+n+'</span></div>';
+  }).join('');
+
+  return `
+  <div class="page-head">
+    <div><h1>Сводка объекта</h1><p>${OBJECT_NAME} · что требует внимания прямо сейчас</p></div>
+    <button class="btn primary" data-act="new-joint">+ Новый стык</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Всего стыков</div><div class="v">${total}</div></div>
+    <div class="kpi accent"><div class="lbl">Сварено</div><div class="v">${weldedTotal}</div></div>
+    <div class="kpi ok"><div class="lbl">НК выполнен</div><div class="v">${ndtPct}<small> %</small></div></div>
+    <div class="kpi ok"><div class="lbl">Принято</div><div class="v">${accepted}</div></div>
+    <div class="kpi danger"><div class="lbl">В ремонте</div><div class="v">${repair}</div></div>
+    <div class="kpi ${expired?'danger':(soon?'warn':'ok')}"><div class="lbl">Аттестаты: просрочено / истекает</div><div class="v">${expired}<small> / ${soon}</small></div></div>
+  </div>
+  <div class="dash-grid">
+    <div class="card">
+      <h3>Требует внимания <span class="sub">${att.length || 'всё чисто'}</span></h3>
+      <div class="attention">${att.length ? att.join('') : '<div class="muted">Нет замечаний — можно принимать работу.</div>'}</div>
+    </div>
+    <div class="card">
+      <h3>Движение стыков</h3>
+      <div class="bars">${bars}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Быстрые действия</h3>
+    <div class="kit-row">
+      <button class="btn primary" data-act="new-joint">+ Новый стык</button>
+      <button class="btn" data-act="nav" data-view="log">Открыть ЖСР</button>
+      <button class="btn" data-act="nav" data-view="ndt">Реестр НК</button>
+      <button class="btn" data-act="nav" data-view="welders">Проверить аттестаты</button>
+    </div>
+  </div>`;
+}
+
+function attItem(cls, ico, title, sub, jointId){
+  const attr = jointId ? ' data-act="open-joint" data-id="'+jointId+'"' : '';
+  return '<div class="att"'+attr+'><div class="ico '+cls+'">'+ico+'</div><div class="txt">'+esc(title)+'<small>'+esc(sub)+'</small></div><div class="muted">›</div></div>';
+}
+
+function statusOptions(){
+  const list = [['all','Все статусы'],['assembly','Сборка'],['welded','Сварен'],['vik','ВИК'],['ndt','НК'],['accepted','Принят'],['repair','Ремонт'],['cut','Вырезан']];
+  return list.map(([v,l]) => '<option value="'+v+'"'+(jFilter===v?' selected':'')+'>'+l+'</option>').join('');
+}
+function jointsFiltered(){
+  const q = jSearch.trim().toLowerCase();
+  return S.joints.filter(j => {
+    if(jFilter !== 'all' && j.status !== jFilter) return false;
+    if(!q) return true;
+    const w = S.welders.find(x => x.id === j.welderId);
+    const hay = (j.no+' '+j.line+' '+j.type+' '+j.mat1+' '+(w?w.fio+' '+w.stamp:'')).toLowerCase();
+    return hay.includes(q);
+  });
+}
+function jointRow(j){
+  const w = S.welders.find(x => x.id === j.welderId);
+  const good = S.ndt.some(n => n.jointId === j.id && n.result === 'годен');
+  const ndtTxt = j.ndtRequired ? (good ? '✓ '+j.ndtRequired+' %' : '— '+j.ndtRequired+' %') : 'не треб.';
+  return '<tr data-act="open-joint" data-id="'+j.id+'">'
+    + '<td class="num"><b>'+esc(j.no)+'</b></td>'
+    + '<td>'+esc(j.line)+'</td>'
+    + '<td>'+esc(j.type)+' · '+esc(j.position)+'</td>'
+    + '<td>'+esc(j.mat1)+'</td>'
+    + '<td class="num">'+j.dia+'×'+j.thick+'</td>'
+    + '<td>'+pill(j.status)+'</td>'
+    + '<td>'+(w ? esc(w.stamp) : '<span class="muted">—</span>')+'</td>'
+    + '<td class="'+(good?'':'muted')+'">'+ndtTxt+'</td></tr>';
+}
+function viewJoints(){
+  const list = jointsFiltered();
+  return `
+  <div class="page-head">
+    <div><h1>Стыки</h1><p>Единица учёта — сварное соединение. Нажмите строку, чтобы открыть паспорт.</p></div>
+    <button class="btn primary" data-act="new-joint">+ Новый стык</button>
+  </div>
+  <div class="toolbar">
+    <input class="input" placeholder="Поиск: № стыка, линия, клеймо…" value="${esc(jSearch)}" oninput="onJointSearch(this.value)">
+    <select class="input" style="max-width:190px" onchange="onJointFilter(this.value)">${statusOptions()}</select>
+    <div class="grow"></div><span class="muted">${list.length} из ${S.joints.length}</span>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>№</th><th>Линия</th><th>Тип / положение</th><th>Материал</th><th>Ø × S</th><th>Статус</th><th>Сварщик</th><th>НК</th></tr></thead>
+    <tbody id="joints-body">${list.map(jointRow).join('')}</tbody>
+  </table></div>`;
+}
+function onJointSearch(v){ jSearch = v; const b = document.getElementById('joints-body'); if(b) b.innerHTML = jointsFiltered().map(jointRow).join(''); }
+function onJointFilter(v){ jFilter = v; const b = document.getElementById('joints-body'); if(b) b.innerHTML = jointsFiltered().map(jointRow).join(''); }
+
+function viewLog(){
+  const rows = S.joints.filter(j => j.weldDate).sort((a,b) => a.weldDate < b.weldDate ? 1 : -1);
+  const body = rows.map((j,i) => {
+    const w = S.welders.find(x => x.id === j.welderId);
+    const tc = S.techCards.find(x => x.id === j.techCardId);
+    const nd = S.ndt.filter(n => n.jointId === j.id);
+    const lab = nd.length ? nd[0].lab : '—';
+    const remark = nd.filter(n => n.defect).map(n => n.defect).join('; ') || (j.status === 'repair' ? 'ремонт' : '—');
+    return '<tr data-act="open-joint" data-id="'+j.id+'">'
+      + '<td class="num">'+(i+1)+'</td>'
+      + '<td class="num">'+fmtDate(j.weldDate)+'<br><span class="muted">см. '+esc(j.shift)+'</span></td>'
+      + '<td>'+esc(j.line)+'</td>'
+      + '<td>'+esc(j.mat1)+'</td>'
+      + '<td class="num">'+esc(j.no)+'</td>'
+      + '<td>✓</td>'
+      + '<td>'+(tc ? esc(tc.filler) : '—')+'<br><span class="muted">парт. '+esc(j.batch)+'</span></td>'
+      + '<td>+18 °C</td>'
+      + '<td>'+(w ? esc(w.fio)+'<br><span class="muted">'+esc(w.stamp)+'</span>' : '—')+'</td>'
+      + '<td>✓</td>'
+      + '<td>'+esc(lab)+'</td>'
+      + '<td>'+esc(remark)+'</td>'
+      + '<td>✓</td></tr>';
+  }).join('');
+  return `
+  <div class="page-head">
+    <div><h1>Журнал сварочных работ</h1><p>Форма Приложения Б СП 70.13330.2012 · демонстрационная раскладка 13 граф</p></div>
+    <button class="btn primary no-print" data-act="print-log">Печать / PDF</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>№</th><th>Дата, смена</th><th>Чертёж / линия</th><th>Элементы, сталь</th><th>№ стыка</th>
+        <th>Сдача под сварку</th><th>Материалы, партия</th><th>Атмосфера</th><th>Сварщик, клеймо</th>
+        <th>Подпись</th><th>Лаборатория</th><th>Замечания</th><th>ИТР</th>
+      </tr></thead>
+      <tbody>${body || '<tr><td colspan="13" class="muted">Пока нет сваренных стыков</td></tr>'}</tbody>
+    </table></div>
+  </div>
+  <p class="muted">Кнопка «Печать / PDF» формирует печатную форму. В реальном приложении — экспорт в Word/PDF с подписями и версией шаблона.</p>`;
+}
+
+function viewNdt(){
+  const rows = S.ndt.slice().sort((a,b) => a.date < b.date ? 1 : -1);
+  const body = rows.map(n => {
+    const j = S.joints.find(x => x.id === n.jointId);
+    const res = n.result === 'годен' ? '<span class="pill st-accepted">годен</span>'
+      : n.result === 'ремонт' ? '<span class="pill st-repair">ремонт</span>'
+      : n.result === 'cut' ? '<span class="pill st-cut">вырезать</span>'
+      : '<span class="pill st-vik">ожидает</span>';
+    return '<tr data-act="open-joint" data-id="'+n.jointId+'">'
+      + '<td class="num"><b>'+esc(j?j.no:'—')+'</b></td>'
+      + '<td>'+esc(n.methods)+'</td>'
+      + '<td class="num">'+n.percent+' %</td>'
+      + '<td>'+esc(n.lab)+'</td>'
+      + '<td>'+res+'</td>'
+      + '<td class="num">'+esc(n.no||'—')+'</td>'
+      + '<td class="num">'+fmtDate(n.date)+'</td>'
+      + '<td>'+(n.defect ? esc(n.defect) : '<span class="muted">—</span>')+'</td>'
+      + '<td>'+ (n.result === 'pending' ? '<button class="btn small primary" data-act="ndt-report" data-id="'+n.id+'">Заключение</button>' : '') +'</td></tr>';
+  }).join('');
+  const good = S.ndt.filter(n => n.result === 'годен').length;
+  const bad = S.ndt.filter(n => n.result === 'ремонт' || n.result === 'cut').length;
+  const pend = S.ndt.filter(n => n.result === 'pending').length;
+  return `
+  <div class="page-head"><div><h1>Контроли</h1><p>ВИК 100 % + НК по категории. Заявки и заключения в одном реестре.</p></div></div>
+  <div class="kpis">
+    <div class="kpi ok"><div class="lbl">Годен</div><div class="v">${good}</div></div>
+    <div class="kpi danger"><div class="lbl">Ремонт / вырезка</div><div class="v">${bad}</div></div>
+    <div class="kpi warn"><div class="lbl">Ожидает заключения</div><div class="v">${pend}</div></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Стык</th><th>Метод</th><th>Объём</th><th>Лаборатория</th><th>Результат</th><th>Заключение</th><th>Дата</th><th>Дефект</th><th></th></tr></thead>
+    <tbody>${body || '<tr><td colspan="9" class="muted">Нет записей</td></tr>'}</tbody>
+  </table></div>`;
+}
+
+function viewWelders(){
+  const cards = S.welders.map(w => {
+    const d = daysLeft(w.expires);
+    const st = d < 0 ? '<span class="pill st-repair">истёк</span>' : d <= 30 ? '<span class="pill st-vik">'+d+' дн.</span>' : '<span class="pill st-accepted">действует</span>';
+    const chips = (arr, cls) => arr.map(x => '<span class="chip '+(cls||'')+'">'+esc(x)+'</span>').join('');
+    return `<div class="wcard">
+      <div class="top"><div><div class="fio">${esc(w.fio)}</div><div class="muted" style="font-size:12px">${esc(w.org)}</div></div><div class="stamp">${esc(w.stamp)}</div></div>
+      <div class="kv"><span>Разряд</span><b>${esc(w.rank)}</b></div>
+      <div class="kv"><span>Удостоверение</span><b class="num">${esc(w.cert)}</b></div>
+      <div class="kv"><span>Действует до</span><b>${fmtDate(w.expires)} ${st}</b></div>
+      <div><div class="muted" style="font-size:11px;margin-bottom:5px">Область НАКС</div>
+        <div class="chips">${chips(w.scope.processes)}${chips(w.scope.groups)}${chips(w.scope.positions)}${chips(w.scope.joints)}</div></div>
+    </div>`;
+  }).join('');
+  return `<div class="page-head"><div><h1>Сварщики</h1><p>Аттестат, область распространения и срок. Просроченный сварщик не назначается.</p></div></div>
+  <div class="wgrid">${cards}</div>`;
+}
+
+function viewKit(){
+  const pills = Object.keys(SM).map(k => pill(k)).join(' ');
+  return `
+  <div class="page-head"><div><h1>Контролы UI</h1><p>Стайлгайд для переноса в weldmap_app.html: классы, состояния, тексты.</p></div></div>
+  <div class="card"><h3>Принципы</h3><div class="kit-row">
+    <span class="chip on">стык — единица правды</span><span class="chip on">ошибку нельзя совершить</span>
+    <span class="chip on">телефон важнее десктопа</span><span class="chip on">запрет объясняется</span>
+    <span class="chip on">статус = цвет + текст + иконка</span>
+  </div></div>
+  <div class="card"><h3>Кнопки</h3><div class="kit-row">
+    <button class="btn primary">Основная</button><button class="btn">Обычная</button>
+    <button class="btn ghost">Призрачная</button><button class="btn danger">Опасная</button>
+    <button class="btn" disabled>Заблокирована</button>
+  </div></div>
+  <div class="card"><h3>Поля</h3><div class="grid">
+    <div class="field"><label>Текстовое</label><input class="input" placeholder="С-001"></div>
+    <div class="field"><label>С единицей</label><input class="input" value="1.41"><div class="note">кДж/мм · моноширинный</div></div>
+    <div class="field"><label>Выбор</label><select><option>Иванов А. П. (И-17)</option><option>Козлов Д. И. (К-09)</option></select></div>
+    <div class="field"><label>Ошибка</label><input class="input" value="3.10"><div class="note bad">выше максимума 2,5 — снизьте ток</div></div>
+  </div></div>
+  <div class="card"><h3>Статусы</h3><div class="kit-row">${pills}</div></div>
+  <div class="card"><h3>Шаги стыка</h3><div class="stepper">
+    <div class="step done"><span class="dot"></span>Сборка</div>
+    <div class="step done"><span class="dot"></span>Сварен</div>
+    <div class="step current"><span class="dot"></span>ВИК</div>
+    <div class="step"><span class="dot"></span>НК</div>
+    <div class="step"><span class="dot"></span>Принят</div>
+  </div></div>
+  <div class="card"><h3>Валидации</h3>
+    <div class="issues"><div class="issue">Сварщик не аттестован: положение В1 / группа М02</div>
+    <div class="issue">Погонная энергия 3,10 вне диапазона 0,8–2,5 кДж/мм</div></div>
+    <div class="lock">🔒 Нельзя принять: нет положительного заключения НК (100 %)</div>
+  </div>
+  <div class="card"><h3>Токены</h3><div class="kit-row" style="gap:26px">
+    <div class="sw" style="background:var(--bg)"><small>bg</small></div>
+    <div class="sw" style="background:var(--panel)"><small>panel</small></div>
+    <div class="sw" style="background:var(--accent)"><small>accent</small></div>
+    <div class="sw" style="background:var(--ok)"><small>ok</small></div>
+    <div class="sw" style="background:var(--warn)"><small>warn</small></div>
+    <div class="sw" style="background:var(--danger)"><small>danger</small></div>
+    <div class="sw" style="background:var(--info)"><small>info</small></div>
+  </div></div>`;
+}
+
+/* ============ drawer ============ */
+function openJoint(id){
+  currentJoint = id;
+  document.getElementById('drawer').classList.add('open');
+  const j = S.joints.find(x => x.id === id);
+  document.getElementById('drawer-panel').innerHTML = drawerHTML(j);
+  if(j && j.status === 'assembly') updateCalc();
+}
+function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); currentJoint = null; }
+
+function stepperHTML(j){
+  const order = ['assembly','welded','vik','ndt','accepted'];
+  let idx = order.indexOf(j.status);
+  if(j.status === 'repair') idx = 2;
+  return '<div class="stepper">' + order.map((s,i) => {
+    let cls = '';
+    if(j.status === 'cut') cls = 'dead';
+    else if(i < idx) cls = 'done';
+    else if(i === idx) cls = 'current';
+    return '<div class="step '+cls+'"><span class="dot"></span>'+SM[s][0]+'</div>';
+  }).join('') + '</div>';
+}
+function welderOptions(j){
+  return '<option value="">— не назначен —</option>' + S.welders.map(w => {
+    const iss = welderIssues(w, j);
+    const dis = (iss.length && j.welderId !== w.id) ? 'disabled' : '';
+    const sel = j.welderId === w.id ? 'selected' : '';
+    const tail = iss.length ? ' — '+iss.join(', ') : '';
+    return '<option value="'+w.id+'" '+sel+' '+dis+'>'+esc(w.fio)+' ('+esc(w.stamp)+')'+esc(tail)+'</option>';
+  }).join('');
+}
+function tcOptions(j){
+  return '<option value="">— не выбрана —</option>' + S.techCards.map(t => {
+    const iss = tcIssues(t, j);
+    const dis = (iss.length && j.techCardId !== t.id) ? 'disabled' : '';
+    const sel = j.techCardId === t.id ? 'selected' : '';
+    const tail = iss.length ? ' — '+iss.join(', ') : '';
+    return '<option value="'+t.id+'" '+sel+' '+dis+'>'+esc(t.no)+' · '+esc(t.process)+' · '+esc(t.filler)+esc(tail)+'</option>';
+  }).join('');
+}
+function weldFormHTML(j){
+  return `<div class="card" id="weld-card">
+    <h3>Сварка <span class="sub">проверки до подтверждения</span></h3>
+    <div class="grid">
+      <div class="field"><label>Сварщик (только аттестованные)</label><select id="d-welder" onchange="updateCalc()">${welderOptions(j)}</select><div class="note" id="d-welder-note"></div></div>
+      <div class="field"><label>Техкарта</label><select id="d-tc" onchange="updateCalc()">${tcOptions(j)}</select><div class="note" id="d-tc-note"></div></div>
+    </div>
+    <div class="grid three" style="margin-top:12px">
+      <div class="field"><label>Дата сварки</label><input class="input" type="date" id="d-date" value="${j.weldDate || todayISO()}" onchange="updateCalc()"></div>
+      <div class="field"><label>Партия материалов</label><input class="input" id="d-batch" value="${esc(j.batch)}"></div>
+      <div class="field"><label>Смена</label><input class="input" id="d-shift" value="${esc(j.shift)}"></div>
+    </div>
+    <div class="grid four" style="margin-top:12px">
+      <div class="field"><label>Напряжение U, В</label><input class="input" type="number" id="d-u" value="${j.u}" oninput="updateCalc()"></div>
+      <div class="field"><label>Ток I, А</label><input class="input" type="number" id="d-i" value="${j.i}" oninput="updateCalc()"></div>
+      <div class="field"><label>Скорость v, мм/мин</label><input class="input" type="number" id="d-v" value="${j.v}" oninput="updateCalc()"></div>
+      <div class="field"><label>КПД η</label><input class="input" type="number" step="0.05" id="d-eta" value="${j.eta}" oninput="updateCalc()"></div>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div class="field"><label>Подогрев, °C</label><input class="input" type="number" id="d-preheat" value="${j.preheat}" oninput="updateCalc()"></div>
+      <div class="field"><label>Межпроходная, °C</label><input class="input" type="number" id="d-interpass" value="${j.interpass}" oninput="updateCalc()"></div>
+    </div>
+    <div class="calc">
+      <div class="muted" style="font-size:12px">Погонная энергия</div>
+      <div class="big"><span id="d-q">—</span> <small style="font-size:12px;color:var(--muted)">кДж/мм</small></div>
+      <div class="qbar" id="d-qbar"></div>
+      <div class="note" id="d-qnote"></div>
+    </div>
+    <div class="issues" id="d-issues"></div>
+    <button class="btn primary" data-act="weld">Подтвердить сварку</button>
+  </div>`;
+}
+function weldSummaryHTML(j){
+  const w = S.welders.find(x => x.id === j.welderId);
+  const tc = S.techCards.find(x => x.id === j.techCardId);
+  return `<div class="card"><h3>Сварка <span class="sub">зафиксировано</span></h3>
+    <div class="grid">
+      <div class="field"><label>Сварщик</label><div class="ro">${w?esc(w.fio)+' · '+esc(w.stamp):'—'}</div></div>
+      <div class="field"><label>Техкарта</label><div class="ro">${tc?esc(tc.no)+' · '+esc(tc.filler):'—'}</div></div>
+      <div class="field"><label>Дата сварки</label><div class="ro num">${fmtDate(j.weldDate)}</div></div>
+      <div class="field"><label>Погонная энергия</label><div class="ro num">${j.q ? j.q.toFixed(2)+' кДж/мм' : '—'}</div></div>
+      <div class="field"><label>Подогрев / межпроходная</label><div class="ro num">${j.preheat} / ${j.interpass} °C</div></div>
+      <div class="field"><label>Партия материалов</label><div class="ro num">${esc(j.batch)}</div></div>
+    </div></div>`;
+}
+function actionsHTML(j){
+  if(j.status === 'assembly') return '';
+  if(j.status === 'welded') return '<button class="btn primary" data-act="vik">Оформить ВИК</button>';
+  if(j.status === 'vik'){
+    const pending = S.ndt.filter(n => n.jointId === j.id && n.result === 'pending');
+    if(pending.length) return pending.map(n => '<button class="btn primary" data-act="ndt-report" data-id="'+n.id+'">Внести заключение '+esc(n.methods)+'</button>').join(' ');
+    if(j.ndtRequired > 0) return '<button class="btn primary" data-act="ndt-request">Заявка НК ('+j.ndtRequired+' %)</button>';
+    return '<button class="btn primary" data-act="accept">Принять стык</button>';
+  }
+  if(j.status === 'ndt') return '<button class="btn primary" data-act="accept">Принять стык</button>';
+  if(j.status === 'repair') return '<button class="btn primary" data-act="repair-done">Ремонт выполнен</button> <button class="btn danger" data-act="cut">Вырезать</button>';
+  return '<span class="muted">Действий нет</span>';
+}
+function controlsHTML(j){
+  const vikDone = ['vik','ndt','accepted'].includes(j.status) || j.history.some(h => /ВИК/.test(h.x));
+  const recs = S.ndt.filter(n => n.jointId === j.id);
+  const recHTML = recs.length ? recs.map(n => {
+    const res = n.result === 'годен' ? '<span class="pill st-accepted">годен</span>'
+      : n.result === 'ремонт' ? '<span class="pill st-repair">ремонт</span>'
+      : n.result === 'cut' ? '<span class="pill st-cut">вырезать</span>'
+      : '<span class="pill st-vik">ожидает</span>';
+    return '<div class="kv"><span>'+esc(n.methods)+' · '+n.percent+' % · '+esc(n.lab)+'<br><span class="muted">'+fmtDate(n.date)+(n.no?' · '+esc(n.no):'')+(n.defect?' · '+esc(n.defect):'')+'</span></span><b>'+res+'</b></div>';
+  }).join('') : '<div class="muted" style="font-size:12.5px">Заключений пока нет</div>';
+  const pending = recs.find(n => n.result === 'pending');
+  const lock = acceptIssue(j);
+  return `<div class="card"><h3>Контроли <span class="sub">ВИК + НК</span></h3>
+    <div class="kv"><span>ВИК (100 %)</span><b>${vikDone ? '<span class="pill st-accepted">выполнен</span>' : '<span class="pill st-assembly">не выполнен</span>'}</b></div>
+    <div class="kv"><span>Требуемый НК</span><b>${j.ndtRequired ? j.ndtRequired+' %' : 'не требуется'}</b></div>
+    ${recHTML}
+    ${pending ? '<button class="btn small primary" style="margin-top:8px" data-act="ndt-report" data-id="'+pending.id+'">Внести заключение</button>' : ''}
+    ${lock && (j.status === 'vik' || j.status === 'ndt') ? '<div class="lock">🔒 '+esc(lock)+'</div>' : ''}
+    ${j.repairCount ? '<div class="kv"><span>Ремонтов</span><b>'+j.repairCount+' из 2</b></div>' : ''}
+  </div>`;
+}
+function historyHTML(j){
+  const items = j.history.slice().reverse().map(h => '<div class="tl"><span class="dot"></span><div><div>'+esc(h.x)+'</div><div class="when">'+fmtDate(h.t)+'</div></div></div>').join('');
+  return '<div class="card"><h3>История</h3><div class="timeline">'+(items || '<div class="muted">Пусто</div>')+'</div></div>';
+}
+function drawerHTML(j){
+  if(!j) return '';
+  return `<div class="drawer-head">
+      <div><div class="eyebrow">${esc(j.line)} · ${esc(j.category)} категория</div>
+      <h2>Стык ${esc(j.no)} ${pill(j.status)}</h2></div>
+      <button class="btn icon ghost" data-act="close-drawer">✕</button>
+    </div>
+    ${stepperHTML(j)}
+    <div class="card"><h3>Паспорт</h3>
+      <div class="grid">
+        <div class="field"><label>Тип / положение</label><div class="ro">${esc(j.type)} · ${esc(j.position)}</div></div>
+        <div class="field"><label>Способ сварки</label><div class="ro">${esc(j.process)}</div></div>
+        <div class="field"><label>Материал</label><div class="ro">${esc(j.mat1)}${j.mat2 && j.mat2!==j.mat1 ? ' / '+esc(j.mat2):''}</div></div>
+        <div class="field"><label>Ø × толщина</label><div class="ro num">${j.dia} × ${j.thick} мм</div></div>
+        <div class="field"><label>Категория</label><div class="ro">${esc(j.category)}</div></div>
+        <div class="field"><label>Требуемый НК</label><div class="ro num">${j.ndtRequired ? j.ndtRequired+' %' : 'не требуется'}</div></div>
+      </div>
+    </div>
+    ${j.status === 'assembly' ? weldFormHTML(j) : weldSummaryHTML(j)}
+    <div class="card"><h3>Действия</h3>${actionsHTML(j)}</div>
+    ${controlsHTML(j)}
+    ${historyHTML(j)}`;
+}
+function collectDraft(){
+  return {
+    welderId: val('d-welder'), techCardId: val('d-tc'),
+    weldDate: val('d-date') || todayISO(), batch: val('d-batch'), shift: val('d-shift'),
+    preheat: num('d-preheat'), interpass: num('d-interpass'),
+    u: num('d-u'), i: num('d-i'), v: num('d-v'), eta: num('d-eta')
+  };
+}
+function updateCalc(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  const qEl = document.getElementById('d-q');
+  if(!j || !qEl) return;
+  const w = S.welders.find(x => x.id === val('d-welder'));
+  const tc = S.techCards.find(x => x.id === val('d-tc'));
+  const u = num('d-u'), i = num('d-i'), v = num('d-v'), eta = num('d-eta');
+  const q = v > 0 ? calcQ(u,i,v,eta) : 0;
+  qEl.textContent = q.toFixed(2);
+  const qbar = document.getElementById('d-qbar');
+  if(tc){
+    qbar.style.display = '';
+    const scale = 3.5;
+    const l = Math.max(0, Math.min(100, tc.qMin/scale*100));
+    const r = Math.max(0, Math.min(100, tc.qMax/scale*100));
+    const p = Math.max(0, Math.min(100, q/scale*100));
+    qbar.innerHTML = '<i style="left:'+l+'%;width:'+Math.max(0,r-l)+'%"></i><b style="left:'+p+'%"></b>';
+  } else { qbar.innerHTML = ''; qbar.style.display = 'none'; }
+  const qnote = document.getElementById('d-qnote');
+  if(!tc){ qnote.className = 'note bad'; qnote.textContent = 'Выберите техкарту, чтобы проверить диапазон.'; }
+  else if(q < tc.qMin){ qnote.className = 'note bad'; qnote.textContent = 'Ниже минимума '+tc.qMin+' кДж/мм — увеличьте ток или уменьшите скорость.'; }
+  else if(q > tc.qMax){ qnote.className = 'note bad'; qnote.textContent = 'Выше максимума '+tc.qMax+' кДж/мм — снизьте ток или увеличьте скорость.'; }
+  else { qnote.className = 'note good'; qnote.textContent = 'В пределах техкарты: '+tc.qMin+'–'+tc.qMax+' кДж/мм.'; }
+
+  const wn = document.getElementById('d-welder-note');
+  if(wn){
+    const wi = w ? welderIssues(w, j) : [];
+    wn.className = 'note '+(wi.length?'bad':'good');
+    wn.textContent = !w ? 'Выберите аттестованного сварщика.' : (wi.length ? 'Нельзя назначить: '+wi.join(', ') : 'Область НАКС и срок покрывают стык.');
+  }
+  const tn = document.getElementById('d-tc-note');
+  if(tn){
+    const ti = tc ? tcIssues(tc, j) : [];
+    tn.className = 'note '+(ti.length?'bad':'good');
+    tn.textContent = !tc ? 'Выберите техкарту для этого стыка.' : (ti.length ? 'Не покрывает: '+ti.join(', ') : 'Техкарта покрывает стык.');
+  }
+
+  const issues = [];
+  if(!w) issues.push('Не выбран сварщик'); else issues.push(...welderIssues(w, j));
+  if(!tc) issues.push('Не выбрана техкарта'); else {
+    issues.push(...tcIssues(tc, j));
+    if(q < tc.qMin || q > tc.qMax) issues.push('Погонная энергия '+q.toFixed(2)+' вне диапазона '+tc.qMin+'–'+tc.qMax+' кДж/мм');
+    if(num('d-preheat') < tc.preheatMin) issues.push('Подогрев ниже минимума '+tc.preheatMin+' °C');
+    if(num('d-interpass') > tc.interpassMax) issues.push('Межпроходная выше максимума '+tc.interpassMax+' °C');
+  }
+  const box = document.getElementById('d-issues');
+  if(box) box.innerHTML = issues.map(x => '<div class="issue">'+esc(x)+'</div>').join('');
+  const btn = document.querySelector('[data-act="weld"]');
+  if(btn) btn.disabled = issues.length > 0;
+}
+
+/* ============ modals & actions ============ */
+function toast(msg, type){
+  const box = document.getElementById('toast');
+  const el = document.createElement('div');
+  el.className = 't ' + (type === 'ok' ? 'ok' : type === 'err' ? 'err' : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.transition = '.3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+}
+function openModal(title, body, okLabel, onOk){
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-ok').textContent = okLabel || 'Сохранить';
+  modalOnOk = onOk || null;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); modalOnOk = null; }
+function refresh(){
+  renderView();
+  const dr = document.getElementById('drawer');
+  if(currentJoint && dr.classList.contains('open')){
+    const j = S.joints.find(x => x.id === currentJoint);
+    if(j){ document.getElementById('drawer-panel').innerHTML = drawerHTML(j); if(j.status === 'assembly') updateCalc(); }
+    else closeDrawer();
+  }
+  renderTopbar(); save();
+}
+
+function newJointModal(){
+  const nextNo = 'С-' + String(S.joints.length + 1).padStart(3,'0');
+  openModal('Новый стык', `
+    <div class="grid">
+      <div class="field"><label>Линия</label><input class="input" id="m-line" placeholder="Линия А-1"></div>
+      <div class="field"><label>№ стыка</label><input class="input" id="m-no" value="${nextNo}"></div>
+    </div>
+    <div class="grid three">
+      <div class="field"><label>Тип</label><select id="m-type"><option>С17</option><option>У7</option><option>С19</option></select></div>
+      <div class="field"><label>Положение</label><select id="m-pos"><option>Н1</option><option>Г</option><option>В1</option></select></div>
+      <div class="field"><label>Способ</label><select id="m-proc"><option>РАД</option><option>МИГ</option></select></div>
+    </div>
+    <div class="grid three">
+      <div class="field"><label>Материал</label><select id="m-mat"><option>М01</option><option>М02</option></select></div>
+      <div class="field"><label>Ø, мм</label><input class="input" type="number" id="m-dia" value="108"></div>
+      <div class="field"><label>Толщина, мм</label><input class="input" type="number" id="m-thick" value="6"></div>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Категория</label><select id="m-cat"><option>III</option><option>II</option><option>I</option></select></div>
+      <div class="field"><label>Требуемый НК, %</label><select id="m-ndt"><option>10</option><option>20</option><option>50</option><option>100</option></select></div>
+    </div>
+    <p class="muted" style="font-size:12px;margin:0">После создания откройте стык и выберите аттестованного сварщика и техкарту.</p>
+  `, 'Создать', () => {
+    const no = val('m-no').trim(), line = val('m-line').trim();
+    if(!no || !line){ toast('Укажите линию и номер стыка', 'err'); return false; }
+    const j = {
+      id:'J-'+Date.now(), no, line, type:val('m-type'), position:val('m-pos'), process:val('m-proc'),
+      mat1:val('m-mat'), mat2:val('m-mat'), dia:num('m-dia'), thick:num('m-thick'),
+      category:val('m-cat'), ndtRequired:num('m-ndt'), status:'assembly', welderId:null, techCardId:null,
+      repairCount:0, photos:0, weldDate:null, u:24, i:110, v:90, eta:0.8, preheat:130, interpass:180,
+      batch:'—', shift:'1', history:[{t:todayISO(), x:'Стык заведён.'}]
+    };
+    S.joints.unshift(j);
+    touch(); save(); refresh(); toast('Стык '+no+' создан', 'ok');
+    return true;
+  });
+}
+
+function weldJoint(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j || j.status !== 'assembly') return;
+  const d = collectDraft();
+  const w = S.welders.find(x => x.id === d.welderId);
+  const tc = S.techCards.find(x => x.id === d.techCardId);
+  const q = calcQ(d.u, d.i, d.v, d.eta);
+  const issues = [];
+  if(!w) issues.push('Не выбран сварщик'); else issues.push(...welderIssues(w, j));
+  if(!tc) issues.push('Не выбрана техкарта'); else {
+    issues.push(...tcIssues(tc, j));
+    if(q < tc.qMin || q > tc.qMax) issues.push('Погонная энергия '+q.toFixed(2)+' вне диапазона '+tc.qMin+'–'+tc.qMax+' кДж/мм');
+    if(d.preheat < tc.preheatMin) issues.push('Подогрев ниже минимума '+tc.preheatMin+' °C');
+    if(d.interpass > tc.interpassMax) issues.push('Межпроходная выше максимума '+tc.interpassMax+' °C');
+  }
+  if(issues.length){ toast(issues[0], 'err'); return; }
+  Object.assign(j, d);
+  j.q = q;
+  j.status = 'welded';
+  j.history.push({t:todayISO(), x:'Стык сварен. Клеймо '+w.stamp+', '+tc.no+'.'});
+  touch(); refresh(); toast('Стык сварен. Следующий шаг — ВИК.', 'ok');
+}
+
+function vikModal(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j) return;
+  openModal('ВИК · стык '+j.no, `
+    <div class="field"><label>Результат</label><select id="m-vik"><option value="годен">Годен</option><option value="ремонт">Ремонт</option></select></div>
+    <div class="field"><label>Дефект / замечание</label><input class="input" id="m-defect" placeholder="например, подрез 1 мм"></div>
+    <div class="field"><label>Исполнитель</label><input class="input" id="m-insp" value="Инженер ВИК"></div>
+    <p class="muted" style="font-size:12px;margin:0">ВИК обязателен для 100 % стыков (РД 03-606-03).</p>
+  `, 'Сохранить', () => {
+    const res = val('m-vik'), defect = val('m-defect').trim();
+    j.history.push({t:todayISO(), x:'ВИК: '+res+(defect?' — '+defect:'')+'.'});
+    if(res === 'годен') j.status = 'vik';
+    else { j.status = 'repair'; j.repairCount += 1; }
+    touch(); refresh(); toast(res === 'годен' ? 'ВИК: годен' : 'ВИК: ремонт', res === 'годен' ? 'ok' : 'err');
+    return true;
+  });
+}
+
+function ndtRequestModal(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j) return;
+  openModal('Заявка НК · стык '+j.no, `
+    <div class="grid">
+      <div class="field"><label>Метод</label><select id="m-method"><option>РК</option><option>УЗК</option><option>МК</option><option>ПВК</option></select></div>
+      <div class="field"><label>Объём, %</label><input class="input" type="number" id="m-percent" value="${j.ndtRequired}"></div>
+    </div>
+    <div class="field"><label>Лаборатория</label><input class="input" id="m-lab" value="ЛНК «Спектр»"></div>
+    <p class="muted" style="font-size:12px;margin:0">Заявка появится в реестре контролей со статусом «ожидает заключения».</p>
+  `, 'Создать заявку', () => {
+    const rec = {id:'n'+Date.now(), jointId:j.id, methods:val('m-method'), lab:val('m-lab')||'ЛНК', percent:num('m-percent')||j.ndtRequired, result:'pending', no:'', date:todayISO(), defect:''};
+    S.ndt.push(rec);
+    j.history.push({t:todayISO(), x:'Заявка НК: '+rec.methods+' '+rec.percent+' %.'});
+    touch(); refresh(); toast('Заявка НК создана', 'ok');
+    return true;
+  });
+}
+
+function ndtReportModal(id){
+  const n = S.ndt.find(x => x.id === id);
+  if(!n) return;
+  const j = S.joints.find(x => x.id === n.jointId);
+  openModal('Заключение '+n.methods+' · стык '+j.no, `
+    <div class="field"><label>Результат</label><select id="m-res"><option value="годен">Годен</option><option value="ремонт">Ремонт</option><option value="cut">Вырезать</option></select></div>
+    <div class="field"><label>Дефект</label><input class="input" id="m-defect" placeholder="например, пора 2 мм"></div>
+    <div class="field"><label>№ заключения</label><input class="input" id="m-no" value="${esc(n.no || '')}" placeholder="З-116"></div>
+    <p class="muted" style="font-size:12px;margin:0">«Ремонт» увеличивает счётчик; после 2 ремонтов доступна только вырезка.</p>
+  `, 'Сохранить', () => {
+    const res = val('m-res');
+    n.result = res === 'cut' ? 'cut' : res;
+    n.defect = val('m-defect').trim();
+    n.no = val('m-no').trim() || n.no;
+    n.date = todayISO();
+    if(res === 'годен') j.status = 'ndt';
+    else if(res === 'ремонт'){ j.status = 'repair'; j.repairCount += 1; }
+    else j.status = 'cut';
+    j.history.push({t:todayISO(), x:'НК '+n.methods+': '+(res === 'cut' ? 'вырезать' : res)+(n.defect?' — '+n.defect:'')+'.'});
+    touch(); refresh(); toast('Заключение сохранено', 'ok');
+    return true;
+  });
+}
+
+function acceptJoint(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j) return;
+  const issue = acceptIssue(j);
+  if(issue){ toast(issue, 'err'); return; }
+  j.status = 'accepted';
+  j.history.push({t:todayISO(), x:'Принят.'});
+  touch(); refresh(); toast('Стык принят', 'ok');
+}
+
+function repairDone(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j) return;
+  if(j.repairCount >= 2){ toast('Достигнут лимит ремонтов — только вырезка', 'err'); return; }
+  j.status = 'welded';
+  j.history.push({t:todayISO(), x:'Ремонт выполнен, требуется повторный ВИК.'});
+  touch(); refresh(); toast('Ремонт зафиксирован', 'ok');
+}
+
+function cutJoint(){
+  const j = S.joints.find(x => x.id === currentJoint);
+  if(!j) return;
+  j.status = 'cut';
+  j.history.push({t:todayISO(), x:'Стык вырезан.'});
+  touch(); refresh(); toast('Стык вырезан', 'err');
+}
+
+function toggleOffline(){
+  S.offline = !S.offline;
+  save(); renderTopbar();
+  toast(S.offline ? 'Офлайн: изменения копятся в очереди' : 'Онлайн', S.offline ? 'err' : 'ok');
+}
+function syncNow(){
+  if(S.offline){ toast('Нет сети — сначала включите онлайн', 'err'); return; }
+  S.queue = 0; save(); renderTopbar(); toast('Синхронизировано', 'ok');
+}
+function resetDemo(){
+  if(!confirm('Сбросить демо-данные?')) return;
+  localStorage.removeItem(LS);
+  S = seed(); currentJoint = null;
+  closeDrawer(); closeModal(); refresh();
+  toast('Демо сброшено', 'ok');
+}
+function printLog(){ window.print(); }
+
+/* ============ events ============ */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if(act === 'nav'){ currentView = el.dataset.view; renderView(); }
+  else if(act === 'open-joint'){ openJoint(id); }
+  else if(act === 'close-drawer'){ closeDrawer(); }
+  else if(act === 'new-joint'){ newJointModal(); }
+  else if(act === 'weld'){ weldJoint(); }
+  else if(act === 'vik'){ vikModal(); }
+  else if(act === 'ndt-request'){ ndtRequestModal(); }
+  else if(act === 'ndt-report'){ ndtReportModal(id); }
+  else if(act === 'accept'){ acceptJoint(); }
+  else if(act === 'repair-done'){ repairDone(); }
+  else if(act === 'cut'){ cutJoint(); }
+  else if(act === 'print-log'){ printLog(); }
+  else if(act === 'toggle-offline'){ toggleOffline(); }
+  else if(act === 'sync'){ syncNow(); }
+  else if(act === 'reset'){ resetDemo(); }
+  else if(act === 'modal-cancel'){ closeModal(); }
+  else if(act === 'modal-ok'){
+    const r = modalOnOk ? modalOnOk() : true;
+    if(r !== false) closeModal();
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){
+    if(document.getElementById('modal').classList.contains('open')) closeModal();
+    else if(document.getElementById('drawer').classList.contains('open')) closeDrawer();
+  }
+});
+
+/* ============ init ============ */
+renderTopbar();
+renderView();
+</script>
+</body>
+</html>

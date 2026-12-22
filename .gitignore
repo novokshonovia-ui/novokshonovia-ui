@@ -1,0 +1,14 @@
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+~$*
+
+# local artefacts
+=
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.env
